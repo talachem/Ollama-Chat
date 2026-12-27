@@ -66,16 +66,18 @@ def sidebar():
             st.button("Save Chat", use_container_width=True, on_click=saveChat)
             st.markdown("## Chat History")
             col_load, col_delete = st.columns([9, 1])
-            for (root, dirs, files) in os.walk("chats"):
-                for f in files[::-1]:
-                    if f.endswith(".json"):
-                        name = f.partition("--")[-1].replace(".json", "")
-                        with col_load:
-                            st.button(name, key=f, use_container_width=True, on_click=loadChat, args=(f"chats/{f}",))
 
-                        with col_delete:
-                            if st.button("", icon=":material/delete:", key=f"delete_{f}"):
-                                confirmDelete(f, name)
+            files = os.listdir("chats") if os.path.isdir("chats") else []
+
+            for f in sorted(files, reverse=True):
+                if f.endswith(".json"):
+                    name = f.partition("--")[-1].replace(".json", "")
+                    with col_load:
+                        st.button(name, key=f, use_container_width=True, on_click=loadChat, args=(f"chats/{f}",))
+
+                    with col_delete:
+                        if st.button("", icon=":material/delete:", key=f"delete_{f}"):
+                            confirmDelete(f, name)
 
 
 def getModels():
@@ -100,31 +102,24 @@ def newChat():
 
 
 def saveChat():
-    isdir = os.path.isdir("chats")
-    if not isdir:
-        os.mkdir("chats")
+    os.makedirs("chats", exist_ok=True)
 
-    if st.session_state.loadedChat:
-        ts = time.time()
-        json_str = {
-            "name": st.session_state.chatName,
-            "timestamp": str(ts),
-            "chat": [message.asDict for message in st.session_state.messages]
-        }
+    ts = time.time()
+    path = f"chats/{ts}--{st.session_state.chatName}.json"
+    data = {
+        "name": st.session_state.chatName,
+        "timestamp": str(ts),
+        "chat": [message.asDict for message in st.session_state.messages]
+    }
 
-        if os.path.exists(st.session_state.loadedChat):
-            os.remove(st.session_state.loadedChat)
-        with open(f"chats/{ts}--{st.session_state.chatName}.json", "w") as f:
-            json.dump(json_str, f, indent=4)
-    else:
-        ts = time.time()
-        json_str = {
-            "name": st.session_state.chatName,
-            "timestamp": str(ts),
-            "chat": [message.asDict for message in st.session_state.messages]
-        }
-        with open(f"chats/{ts}--{st.session_state.chatName}.json", "w") as f:
-            json.dump(json_str, f, indent=4)
+    with open(path, "w") as f:
+        json.dump(data, f, indent=4)
+
+    old = st.session_state.loadedChat
+    if old and old != path and os.path.exists(old):
+        os.remove(old)
+
+    st.session_state.loadedChat = path
     
 
 def loadChat(file):
